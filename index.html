@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0, minimum-scale=1.0">
+  <title>Minecraft Style 3D Game - Infinite World (Multiplayer)</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #87CEEB;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    #canvas-container {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* --- スタート画面（ログイン・接続UI） --- */
+    #start-screen {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(8px);
+      z-index: 100;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      pointer-events: auto;
+    }
+    .login-card {
+      background: rgba(255, 255, 255, 0.95);
+      padding: 30px;
+      border-radius: 16px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+      width: 90%;
+      max-width: 400px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      text-align: center;
+    }
+    .login-card h1 {
+      font-size: 22px;
+      color: #1e293b;
+      margin-bottom: 4px;
+    }
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+    }
+    .input-group label {
+      font-size: 12px;
+      font-weight: bold;
+      color: #64748b;
+    }
+    .input-group input {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 14px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .input-group input:focus {
+      border-color: #3b82f6;
+    }
+    .btn-primary {
+      width: 100%;
+      padding: 14px;
+      background: #3b82f6;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-weight: bold;
+      font-size: 16px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn-primary:active {
+      background: #1d4ed8;
+    }
+
+    /* レティクル（照準） */
+    #crosshair {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 14px;
+      height: 14px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 10;
+    }
+    #crosshair::before, #crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 2px rgba(0,0,0,0.5);
+    }
+    #crosshair::before {
+      top: 6px; left: 0; width: 14px; height: 2px;
+    }
+    #crosshair::after {
+      top: 0; left: 6px; width: 2px; height: 14px;
+    }
+
+    /* UIレイアウト */
+    .ui-layer {
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    /* 左側: ジョイスティック */
+    #joystick-zone {
+      position: absolute;
+      bottom: 120px;
+      left: 35px;
+      width: 130px;
+      height: 130px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 2px solid rgba(255, 255, 255, 0.5);
+      border-radius: 50%;
+      pointer-events: auto;
+      backdrop-filter: blur(4px);
+    }
+    #joystick-knob {
+      position: absolute;
+      top: 38px;
+      left: 38px;
+      width: 54px;
+      height: 54px;
+      background: rgba(255, 255, 255, 0.75);
+      border-radius: 50%;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+      transform: translate(0, 0);
+    }
+
+    /* 右側: アクションボタン */
+    #action-buttons {
+      position: absolute;
+      bottom: 100px;
+      right: 35px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      pointer-events: auto;
+    }
+    .btn {
+      width: 70px;
+      height: 70px;
+      background: rgba(0, 0, 0, 0.45);
+      border: 2px solid rgba(255, 255, 255, 0.7);
+      border-radius: 50%;
+      color: white;
+      font-weight: bold;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+      backdrop-filter: blur(4px);
+      cursor: pointer;
+    }
+    .btn:active {
+      background: rgba(255, 255, 255, 0.4);
+      color: #000;
+      transform: scale(0.95);
+    }
+
+    /* 中央下: インベントリUI */
+    #inventory {
+      position: absolute;
+      bottom: 25px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      background: rgba(0, 0, 0, 0.65);
+      padding: 6px;
+      border-radius: 12px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      pointer-events: auto;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    }
+    .slot {
+      width: 56px;
+      height: 56px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.15s ease-out;
+      gap: 2px;
+    }
+    .slot.active {
+      border-color: #ffffff;
+      background: rgba(255, 255, 255, 0.35);
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.9), inset 0 0 8px rgba(255, 255, 255, 0.5);
+      transform: scale(1.08);
+    }
+    .slot-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 3px;
+      image-rendering: pixelated;
+      pointer-events: none;
+    }
+    .slot-label {
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: bold;
+      line-height: 1;
+      text-shadow: 1px 1px 2px #000;
+      pointer-events: none;
+    }
+  </style>
+  <!-- Three.js (cdnjs CDN) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- PeerJS (unpkg CDN) -->
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+</head>
+<body>
+
+  <!-- スタート画面（ログイン・接続UI） -->
+  <div id="start-screen">
+    <div class="login-card">
+      <h1>3D Voxel Multiplayer</h1>
+      <div class="input-group">
+        <label>プレイヤー名</label>
+        <input type="text" id="player-name-input" placeholder="名前を入力..." maxlength="12">
+      </div>
+      <div class="input-group">
+        <label>ルームID（接続先）</label>
+        <input type="text" id="room-id-input" placeholder="空白で新規ルームを作成">
+      </div>
+      <button class="btn-primary" id="btn-enter">ワールドに入る</button>
+    </div>
+  </div>
+
+  <div id="canvas-container"></div>
+  <div id="crosshair"></div>
+
+  <div class="ui-layer">
+    <!-- 左側: ジョイスティック -->
+    <div id="joystick-zone">
+      <div id="joystick-knob"></div>
+    </div>
+
+    <!-- 中央下: インベントリ -->
+    <div id="inventory">
+      <div class="slot active" data-type="GRASS">
+        <canvas class="slot-icon" id="icon-grass"></canvas>
+        <span class="slot-label">草</span>
+      </div>
+      <div class="slot" data-type="DIRT">
+        <canvas class="slot-icon" id="icon-dirt"></canvas>
+        <span class="slot-label">土</span>
+      </div>
+      <div class="slot" data-type="STONE">
+        <canvas class="slot-icon" id="icon-stone"></canvas>
+        <span class="slot-label">石</span>
+      </div>
+      <div class="slot" data-type="LOG">
+        <canvas class="slot-icon" id="icon-log"></canvas>
+        <span class="slot-label">原木</span>
+      </div>
+      <div class="slot" data-type="LEAVES">
+        <canvas class="slot-icon" id="icon-leaves"></canvas>
+        <span class="slot-label">葉</span>
+      </div>
+    </div>
+
+    <!-- 右側: アクションボタン -->
+    <div id="action-buttons">
+      <div class="btn" id="btn-break">壊す</div>
+      <div class="btn" id="btn-jump">ジャンプ</div>
+      <div class="btn" id="btn-place">置く</div>
+    </div>
+  </div>
+
+  <script>
+    // --- 1. 定数・設定定義 ---
+    const BLOCK = {
+      AIR: 0,
+      GRASS: 1,
+      DIRT: 2,
+      STONE: 3,
+      LOG: 4,
+      LEAVES: 5
+    };
+
+    const CHUNK_SIZE = 16;
+    const CHUNK_HEIGHT = 60;
+    const RENDER_DISTANCE = 2;
+
+    // --- 2. 決定論的ノイズ ---
+    const SimplexNoise = {
+      perm: new Uint8Array(512),
+      init(seed = 12345) {
+        const p = new Uint8Array(256);
+        for (let i = 0; i < 256; i++) p[i] = i;
+        let s = seed;
+        for (let i = 255; i > 0; i--) {
+          s = (s * 16807) % 2147483647;
+          const j = s % (i + 1);
+          [p[i], p[j]] = [p[j], p[i]];
+        }
+        for (let i = 0; i < 512; i++) this.perm[i] = p[i & 255];
+      },
+      get(x, z) {
+        const X = Math.floor(x) & 255;
+        const Z = Math.floor(z) & 255;
+        const xf = x - Math.floor(x);
+        const zf = z - Math.floor(z);
+        const u = xf * xf * (3 - 2 * xf);
+        const v = zf * zf * (3 - 2 * zf);
+        const aa = this.perm[this.perm[X] + Z];
+        const ab = this.perm[this.perm[X] + Z + 1];
+        const ba = this.perm[this.perm[X + 1] + Z];
+        const bb = this.perm[this.perm[X + 1] + Z + 1];
+        const x1 = aa + u * (ba - aa);
+        const x2 = ab + u * (bb - ab);
+        return (x1 + v * (x2 - x1)) / 255.0;
+      }
+    };
+    SimplexNoise.init();
+
+    // --- 3. テクスチャ動的生成 ---
+    function createTileTexture(type) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 16; canvas.height = 16;
+      const ctx = canvas.getContext('2d');
+
+      for (let x = 0; x < 16; x++) {
+        for (let y = 0; y < 16; y++) {
+          let rand = (Math.random() - 0.5) * 18;
+          if (type === 'grass_side') {
+            if (y < 4) {
+              ctx.fillStyle = `rgb(${80 + rand}, ${160 + rand}, ${40 + rand})`;
+            } else if (y < 6 && (x + y) % 2 === 0) {
+              ctx.fillStyle = `rgb(${80 + rand}, ${160 + rand}, ${40 + rand})`;
+            } else {
+              ctx.fillStyle = `rgb(${120 + rand}, ${80 + rand}, ${40 + rand})`;
+            }
+          } else if (type === 'grass_top') {
+            ctx.fillStyle = `rgb(${80 + rand}, ${180 + rand}, ${50 + rand})`;
+          } else if (type === 'dirt') {
+            ctx.fillStyle = `rgb(${120 + rand}, ${80 + rand}, ${40 + rand})`;
+          } else if (type === 'stone') {
+            ctx.fillStyle = `rgb(${125 + rand}, ${125 + rand}, ${125 + rand})`;
+          } else if (type === 'log_side') {
+            ctx.fillStyle = `rgb(${105 + rand}, ${75 + rand}, ${35 + rand})`;
+          } else if (type === 'log_top') {
+            ctx.fillStyle = `rgb(${145 + rand}, ${115 + rand}, ${65 + rand})`;
+          } else if (type === 'leaves') {
+            if (Math.random() < 0.18) {
+              ctx.fillStyle = 'rgba(0,0,0,0)';
+            } else {
+              ctx.fillStyle = `rgb(${45 + rand}, ${125 + rand}, ${35 + rand})`;
+            }
+          }
+          ctx.fillRect(x, y, 1, 1);
+        }
+      }
+      return canvas;
+    }
+
+    function createBlockMaterials() {
+      const tex = {
+        grassTop: new THREE.CanvasTexture(createTileTexture('grass_top')),
+        grassSide: new THREE.CanvasTexture(createTileTexture('grass_side')),
+        dirt: new THREE.CanvasTexture(createTileTexture('dirt')),
+        stone: new THREE.CanvasTexture(createTileTexture('stone')),
+        logSide: new THREE.CanvasTexture(createTileTexture('log_side')),
+        logTop: new THREE.CanvasTexture(createTileTexture('log_top')),
+        leaves: new THREE.CanvasTexture(createTileTexture('leaves'))
+      };
+
+      Object.values(tex).forEach(t => {
+        t.magFilter = THREE.NearestFilter;
+        t.minFilter = THREE.NearestFilter;
+      });
+
+      return {
+        [BLOCK.GRASS]: [
+          new THREE.MeshLambertMaterial({ map: tex.grassSide }),
+          new THREE.MeshLambertMaterial({ map: tex.grassSide }),
+          new THREE.MeshLambertMaterial({ map: tex.grassTop }),
+          new THREE.MeshLambertMaterial({ map: tex.dirt }),
+          new THREE.MeshLambertMaterial({ map: tex.grassSide }),
+          new THREE.MeshLambertMaterial({ map: tex.grassSide })
+        ],
+        [BLOCK.DIRT]: new THREE.MeshLambertMaterial({ map: tex.dirt }),
+        [BLOCK.STONE]: new THREE.MeshLambertMaterial({ map: tex.stone }),
+        [BLOCK.LOG]: [
+          new THREE.MeshLambertMaterial({ map: tex.logSide }),
+          new THREE.MeshLambertMaterial({ map: tex.logSide }),
+          new THREE.MeshLambertMaterial({ map: tex.logTop }),
+          new THREE.MeshLambertMaterial({ map: tex.logTop }),
+          new THREE.MeshLambertMaterial({ map: tex.logSide }),
+          new THREE.MeshLambertMaterial({ map: tex.logSide })
+        ],
+        [BLOCK.LEAVES]: new THREE.MeshLambertMaterial({ 
+          map: tex.leaves, 
+          transparent: true, 
+          alphaTest: 0.3 
+        })
+      };
+    }
+
+    function initInventoryIcons() {
+      const iconTypes = {
+        'icon-grass': 'grass_top',
+        'icon-dirt': 'dirt',
+        'icon-stone': 'stone',
+        'icon-log': 'log_side',
+        'icon-leaves': 'leaves'
+      };
+      Object.entries(iconTypes).forEach(([id, type]) => {
+        const cvs = document.getElementById(id);
+        if (cvs) {
+          cvs.width = 16; cvs.height = 16;
+          const ctx = cvs.getContext('2d');
+          ctx.drawImage(createTileTexture(type), 0, 0);
+        }
+      });
+    }
+
+    // --- 4. チャンク管理 ---
+    class Chunk {
+      constructor(cx, cz) {
+        this.cx = cx;
+        this.cz = cz;
+        this.data = new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE);
+        this.instancedMeshes = [];
+        this.isGenerated = false;
+      }
+
+      getIndex(x, y, z) {
+        return x + y * CHUNK_SIZE + z * CHUNK_SIZE * CHUNK_HEIGHT;
+      }
+
+      get(x, y, z) {
+        if (x < 0 || x >= CHUNK_SIZE || y < 0 || y >= CHUNK_HEIGHT || z < 0 || z >= CHUNK_SIZE) {
+          return BLOCK.AIR;
+        }
+        return this.data[this.getIndex(x, y, z)];
+      }
+
+      set(x, y, z, val) {
+        if (x >= 0 && x < CHUNK_SIZE && y >= 0 && y < CHUNK_HEIGHT && z >= 0 && z < CHUNK_SIZE) {
+          this.data[this.getIndex(x, y, z)] = val;
+        }
+      }
+
+      generateData() {
+        if (this.isGenerated) return;
+
+        const worldXBase = this.cx * CHUNK_SIZE;
+        const worldZBase = this.cz * CHUNK_SIZE;
+
+        for (let x = 0; x < CHUNK_SIZE; x++) {
+          for (let z = 0; z < CHUNK_SIZE; z++) {
+            const wx = worldXBase + x;
+            const wz = worldZBase + z;
+            const n = SimplexNoise.get(wx * 0.05, wz * 0.05);
+            const surfaceY = Math.floor(22 + n * 12);
+
+            for (let y = 0; y <= surfaceY; y++) {
+              if (y === surfaceY) {
+                this.set(x, y, z, BLOCK.GRASS);
+              } else if (y >= surfaceY - 3) {
+                this.set(x, y, z, BLOCK.DIRT);
+              } else if (y >= surfaceY - 33) {
+                this.set(x, y, z, BLOCK.STONE);
+              }
+            }
+          }
+        }
+
+        const treeHash = SimplexNoise.get(this.cx * 0.31, this.cz * 0.31);
+        if (treeHash < 0.66) {
+          const tx = Math.floor(SimplexNoise.get(this.cx * 1.1, this.cz * 1.3) * (CHUNK_SIZE - 4)) + 2;
+          const tz = Math.floor(SimplexNoise.get(this.cx * 1.7, this.cz * 1.9) * (CHUNK_SIZE - 4)) + 2;
+
+          let ty = 0;
+          for (let y = CHUNK_HEIGHT - 1; y >= 0; y--) {
+            if (this.get(tx, y, tz) === BLOCK.GRASS) {
+              ty = y + 1;
+              break;
+            }
+          }
+
+          if (ty > 0 && ty + 6 < CHUNK_HEIGHT) {
+            const trunkHeight = 4 + Math.floor(SimplexNoise.get(tx, tz) * 2);
+            for (let h = 0; h < trunkHeight; h++) {
+              this.set(tx, ty + h, tz, BLOCK.LOG);
+            }
+
+            const leafBase = ty + trunkHeight - 2;
+            for (let ly = leafBase; ly <= leafBase + 2; ly++) {
+              const radius = ly === leafBase + 2 ? 1 : 2;
+              for (let lx = -radius; lx <= radius; lx++) {
+                for (let lz = -radius; lz <= radius; lz++) {
+                  if (Math.abs(lx) === radius && Math.abs(lz) === radius && Math.random() < 0.35) continue;
+                  if (this.get(tx + lx, ly, tz + lz) === BLOCK.AIR) {
+                    this.set(tx + lx, ly, tz + lz, BLOCK.LEAVES);
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        this.isGenerated = true;
+      }
+
+      buildMesh(scene, materials, geometry) {
+        this.unloadMesh(scene);
+
+        const counts = { [BLOCK.GRASS]: 0, [BLOCK.DIRT]: 0, [BLOCK.STONE]: 0, [BLOCK.LOG]: 0, [BLOCK.LEAVES]: 0 };
+
+        for (let x = 0; x < CHUNK_SIZE; x++) {
+          for (let y = 0; y < CHUNK_HEIGHT; y++) {
+            for (let z = 0; z < CHUNK_SIZE; z++) {
+              const type = this.get(x, y, z);
+              if (type !== BLOCK.AIR) {
+                if (
+                  this.get(x+1, y, z) === BLOCK.AIR || this.get(x-1, y, z) === BLOCK.AIR ||
+                  this.get(x, y+1, z) === BLOCK.AIR || this.get(x, y-1, z) === BLOCK.AIR ||
+                  this.get(x, y, z+1) === BLOCK.AIR || this.get(x, y, z-1) === BLOCK.AIR ||
+                  type === BLOCK.LEAVES
+                ) {
+                  counts[type]++;
+                }
+              }
+            }
+          }
+        }
+
+        const indices = { [BLOCK.GRASS]: 0, [BLOCK.DIRT]: 0, [BLOCK.STONE]: 0, [BLOCK.LOG]: 0, [BLOCK.LEAVES]: 0 };
+        const dummy = new THREE.Object3D();
+        const worldXBase = this.cx * CHUNK_SIZE;
+        const worldZBase = this.cz * CHUNK_SIZE;
+
+        Object.keys(counts).forEach(typeStr => {
+          const type = parseInt(typeStr);
+          if (counts[type] > 0) {
+            const mesh = new THREE.InstancedMesh(geometry, materials[type], counts[type]);
+            mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+
+            for (let x = 0; x < CHUNK_SIZE; x++) {
+              for (let y = 0; y < CHUNK_HEIGHT; y++) {
+                for (let z = 0; z < CHUNK_SIZE; z++) {
+                  if (this.get(x, y, z) === type) {
+                    if (
+                      this.get(x+1, y, z) === BLOCK.AIR || this.get(x-1, y, z) === BLOCK.AIR ||
+                      this.get(x, y+1, z) === BLOCK.AIR || this.get(x, y-1, z) === BLOCK.AIR ||
+                      this.get(x, y, z+1) === BLOCK.AIR || this.get(x, y, z-1) === BLOCK.AIR ||
+                      type === BLOCK.LEAVES
+                    ) {
+                      dummy.position.set(worldXBase + x + 0.5, y + 0.5, worldZBase + z + 0.5);
+                      dummy.updateMatrix();
+                      mesh.setMatrixAt(indices[type]++, dummy.matrix);
+                    }
+                  }
+                }
+              }
+            }
+            mesh.instanceMatrix.needsUpdate = true;
+            scene.add(mesh);
+            this.instancedMeshes.push(mesh);
+          }
+        });
+      }
+
+      unloadMesh(scene) {
+        this.instancedMeshes.forEach(mesh => {
+          scene.remove(mesh);
+          mesh.dispose();
+        });
+        this.instancedMeshes = [];
+      }
+    }
+
+    class World {
+      constructor(scene, materials) {
+        this.scene = scene;
+        this.materials = materials;
+        this.geometry = new THREE.BoxGeometry(1, 1, 1);
+        this.chunks = new Map();
+      }
+
+      getChunkKey(cx, cz) {
+        return `${cx},${cz}`;
+      }
+
+      getChunk(cx, cz) {
+        return this.chunks.get(this.getChunkKey(cx, cz));
+      }
+
+      getBlock(wx, wy, wz) {
+        if (wy < 0 || wy >= CHUNK_HEIGHT) return BLOCK.AIR;
+        const cx = Math.floor(wx / CHUNK_SIZE);
+        const cz = Math.floor(wz / CHUNK_SIZE);
+        const chunk = this.getChunk(cx, cz);
+        if (!chunk) return BLOCK.AIR;
+
+        let lx = Math.floor(wx - cx * CHUNK_SIZE);
+        let lz = Math.floor(wz - cz * CHUNK_SIZE);
+        return chunk.get(lx, wy, lz);
+      }
+
+      setBlock(wx, wy, wz, val, broadcast = true) {
+        if (wy < 0 || wy >= CHUNK_HEIGHT) return;
+        const cx = Math.floor(wx / CHUNK_SIZE);
+        const cz = Math.floor(wz / CHUNK_SIZE);
+        const chunk = this.getChunk(cx, cz);
+        if (chunk) {
+          let lx = Math.floor(wx - cx * CHUNK_SIZE);
+          let lz = Math.floor(wz - cz * CHUNK_SIZE);
+          chunk.set(lx, wy, lz, val);
+          chunk.buildMesh(this.scene, this.materials, this.geometry);
+
+          if (broadcast) {
+            broadcastData({
+              type: 'blockUpdate',
+              x: wx, y: wy, z: wz, val: val
+            });
+          }
+        }
+      }
+
+      updateChunks(playerX, playerZ) {
+        const centerCX = Math.floor(playerX / CHUNK_SIZE);
+        const centerCZ = Math.floor(playerZ / CHUNK_SIZE);
+
+        const neededKeys = new Set();
+
+        for (let x = -RENDER_DISTANCE; x <= RENDER_DISTANCE; x++) {
+          for (let z = -RENDER_DISTANCE; z <= RENDER_DISTANCE; z++) {
+            const cx = centerCX + x;
+            const cz = centerCZ + z;
+            const key = this.getChunkKey(cx, cz);
+            neededKeys.add(key);
+
+            if (!this.chunks.has(key)) {
+              const chunk = new Chunk(cx, cz);
+              chunk.generateData();
+              chunk.buildMesh(this.scene, this.materials, this.geometry);
+              this.chunks.set(key, chunk);
+            }
+          }
+        }
+
+        for (const [key, chunk] of this.chunks.entries()) {
+          if (!neededKeys.has(key)) {
+            chunk.unloadMesh(this.scene);
+            this.chunks.delete(key);
+          }
+        }
+      }
+    }
+
+    // --- 5. Three.js アプリケーション初期設定 ---
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87CEEB);
+    scene.fog = new THREE.FogExp2(0x87CEEB, 0.02);
+
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+    scene.add(ambientLight);
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.65);
+    dirLight.position.set(40, 80, 20);
+    scene.add(dirLight);
+
+    const materials = createBlockMaterials();
+    const world = new World(scene, materials);
+
+    // --- 6. プレイヤーモデル & マルチプレイ用アバター構築 ---
+    const player = {
+      pos: new THREE.Vector3(8, 40, 8),
+      vel: new THREE.Vector3(),
+      radius: 0.3,
+      height: 1.6,
+      onGround: false
+    };
+
+    let pitch = 0, yaw = 0;
+    let touchLookId = null;
+    let lastTouchX = 0, lastTouchY = 0;
+    let localPlayerName = "Player";
+
+    // アバター（他プレイヤー表示用）の作成関数
+    function createAvatarMesh(name) {
+      const group = new THREE.Group();
+      const whiteMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+
+      // 頭部
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), whiteMat);
+      head.position.y = 1.4;
+      group.add(head);
+
+      // 胴体
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.3), whiteMat);
+      body.position.y = 0.85;
+      group.add(body);
+
+      // 腕（左右）
+      const armL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.6, 0.18), whiteMat);
+      armL.position.set(-0.35, 0.85, 0);
+      group.add(armL);
+
+      const armR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.6, 0.18), whiteMat);
+      armR.position.set(0.35, 0.85, 0);
+      group.add(armR);
+
+      // 脚（左右）
+      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.6, 0.2), whiteMat);
+      legL.position.set(-0.12, 0.3, 0);
+      group.add(legL);
+
+      const legR = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.6, 0.2), whiteMat);
+      legR.position.set(0.12, 0.3, 0);
+      group.add(legR);
+
+      // 青色ネームタグ Canvas Text
+      const canvas = document.createElement('canvas');
+      canvas.width = 256; canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      ctx.font = 'Bold 32px sans-serif';
+      ctx.fillStyle = '#1d4ed8'; // 青色
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(name || 'Player', 128, 32);
+
+      const textTex = new THREE.CanvasTexture(canvas);
+      textTex.minFilter = THREE.LinearFilter;
+      const spriteMat = new THREE.SpriteMaterial({ map: textTex, depthTest: false });
+      const labelSprite = new THREE.Sprite(spriteMat);
+      labelSprite.position.set(0, 1.85, 0);
+      labelSprite.scale.set(1.5, 0.375, 1);
+      group.add(labelSprite);
+
+      scene.add(group);
+      return group;
+    }
+
+    // 他プレイヤー管理 Map: peerId -> { mesh, name }
+    const remotePlayers = new Map();
+
+    // --- 7. P2P通信 (PeerJS) 実装 ---
+    let peer = null;
+    let connections = [];
+
+    function initPeer(requestedRoomId) {
+      peer = new Peer();
+
+      peer.on('open', (id) => {
+        console.log('My Peer ID:', id);
+        if (requestedRoomId) {
+          // 指定のルームに接続
+          connectToPeer(requestedRoomId);
+        } else {
+          // 新規ルームのホストとしてIDを表示
+          document.getElementById('room-id-input').value = id;
+        }
+      });
+
+      peer.on('connection', (conn) => {
+        setupConnection(conn);
+      });
+    }
+
+    function connectToPeer(targetId) {
+      const conn = peer.connect(targetId);
+      setupConnection(conn);
+    }
+
+    function setupConnection(conn) {
+      conn.on('open', () => {
+        if (!connections.includes(conn)) {
+          connections.push(conn);
+        }
+        // 接続完了時に自分の名前情報を初期送信
+        conn.send({
+          type: 'init',
+          name: localPlayerName
+        });
+      });
+
+      conn.on('data', (data) => {
+        handlePeerData(conn.peer, data);
+      });
+
+      conn.on('close', () => {
+        removeRemotePlayer(conn.peer);
+        connections = connections.filter(c => c !== conn);
+      });
+    }
+
+    function broadcastData(data) {
+      connections.forEach(conn => {
+        if (conn.open) conn.send(data);
+      });
+    }
+
+    function handlePeerData(peerId, data) {
+      if (data.type === 'init') {
+        if (!remotePlayers.has(peerId)) {
+          const mesh = createAvatarMesh(data.name);
+          remotePlayers.set(peerId, { mesh, name: data.name });
+        }
+      } else if (data.type === 'transform') {
+        let p = remotePlayers.get(peerId);
+        if (!p) {
+          const mesh = createAvatarMesh(data.name || 'Player');
+          p = { mesh, name: data.name };
+          remotePlayers.set(peerId, p);
+        }
+        p.mesh.position.set(data.x, data.y, data.z);
+        p.mesh.rotation.y = data.yaw;
+      } else if (data.type === 'blockUpdate') {
+        world.setBlock(data.x, data.y, data.z, data.val, false);
+      }
+    }
+
+    function removeRemotePlayer(peerId) {
+      if (remotePlayers.has(peerId)) {
+        const p = remotePlayers.get(peerId);
+        scene.remove(p.mesh);
+        remotePlayers.delete(peerId);
+      }
+    }
+
+    // --- 8. スタート画面イベントリスナー ---
+    document.getElementById('btn-enter').addEventListener('click', () => {
+      const nameInput = document.getElementById('player-name-input').value.trim();
+      const roomInput = document.getElementById('room-id-input').value.trim();
+
+      if (nameInput) localPlayerName = nameInput;
+      initPeer(roomInput);
+
+      document.getElementById('start-screen').style.display = 'none';
+    });
+
+    // --- 9. タッチUI操作 (ジョイスティック & 視点) ---
+    let moveInput = { x: 0, y: 0 };
+    const joystickZone = document.getElementById('joystick-zone');
+    const joystickKnob = document.getElementById('joystick-knob');
+    let joystickTouchId = null;
+    let joyCenter = { x: 0, y: 0 };
+
+    window.addEventListener('touchstart', (e) => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const touch = e.changedTouches[i];
+
+        if (touch.clientX < window.innerWidth / 2) {
+          const rect = joystickZone.getBoundingClientRect();
+          if (
+            touch.clientX >= rect.left && touch.clientX <= rect.right &&
+            touch.clientY >= rect.top && touch.clientY <= rect.bottom &&
+            joystickTouchId === null
+          ) {
+            joystickTouchId = touch.identifier;
+            joyCenter = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+            updateJoystick(touch);
+          }
+        } else {
+          if (!e.target.closest('#action-buttons') && !e.target.closest('#inventory') && !e.target.closest('#start-screen') && touchLookId === null) {
+            touchLookId = touch.identifier;
+            lastTouchX = touch.clientX;
+            lastTouchY = touch.clientY;
+          }
+        }
+      }
+    }, { passive: false });
+
+    window.addEventListener('touchmove', (e) => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const touch = e.changedTouches[i];
+
+        if (touch.identifier === joystickTouchId) {
+          updateJoystick(touch);
+        } else if (touch.identifier === touchLookId) {
+          const dx = touch.clientX - lastTouchX;
+          const dy = touch.clientY - lastTouchY;
+          lastTouchX = touch.clientX;
+          lastTouchY = touch.clientY;
+
+          yaw -= dx * 0.005;
+          pitch -= dy * 0.005;
+          pitch = Math.max(-Math.PI / 2 + 0.1, Math.min(Math.PI / 2 - 0.1, pitch));
+        }
+      }
+    }, { passive: false });
+
+    const resetJoystick = () => {
+      joystickTouchId = null;
+      moveInput = { x: 0, y: 0 };
+      joystickKnob.style.transform = `translate(0px, 0px)`;
+    };
+
+    window.addEventListener('touchend', (e) => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const touch = e.changedTouches[i];
+        if (touch.identifier === joystickTouchId) resetJoystick();
+        if (touch.identifier === touchLookId) touchLookId = null;
+      }
+    });
+
+    window.addEventListener('touchcancel', (e) => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const touch = e.changedTouches[i];
+        if (touch.identifier === joystickTouchId) resetJoystick();
+        if (touch.identifier === touchLookId) touchLookId = null;
+      }
+    });
+
+    function updateJoystick(touch) {
+      const dx = touch.clientX - joyCenter.x;
+      const dy = touch.clientY - joyCenter.y;
+      const maxDist = 42;
+      const dist = Math.min(Math.sqrt(dx * dx + dy * dy), maxDist);
+      const angle = Math.atan2(dy, dx);
+
+      const knobX = Math.cos(angle) * dist;
+      const knobY = Math.sin(angle) * dist;
+
+      joystickKnob.style.transform = `translate(${knobX}px, ${knobY}px)`;
+      moveInput = { x: knobX / maxDist, y: knobY / maxDist };
+    }
+
+    // --- 10. インベントリ切り替え ---
+    let selectedBlockType = BLOCK.GRASS;
+    const slots = document.querySelectorAll('.slot');
+
+    function selectSlot(slot) {
+      slots.forEach(s => s.classList.remove('active'));
+      slot.classList.add('active');
+      const typeName = slot.getAttribute('data-type');
+      if (typeName && BLOCK[typeName] !== undefined) {
+        selectedBlockType = BLOCK[typeName];
+      }
+    }
+
+    slots.forEach(slot => {
+      slot.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        selectSlot(slot);
+      });
+    });
+
+    initInventoryIcons();
+    world.updateChunks(player.pos.x, player.pos.z);
+
+    for (let y = CHUNK_HEIGHT - 1; y >= 0; y--) {
+      if (world.getBlock(player.pos.x, y, player.pos.z) !== BLOCK.AIR) {
+        player.pos.y = y + 2;
+        break;
+      }
+    }
+
+    // --- 11. Raycast & アクションボタン ---
+    const raycaster = new THREE.Raycaster();
+
+    function getTargetBlock() {
+      raycaster.setFromCamera({ x: 0, y: 0 }, camera);
+      const dir = raycaster.ray.direction;
+      const origin = raycaster.ray.origin;
+
+      let x = Math.floor(origin.x);
+      let y = Math.floor(origin.y);
+      let z = Math.floor(origin.z);
+
+      const stepX = Math.sign(dir.x);
+      const stepY = Math.sign(dir.y);
+      const stepZ = Math.sign(dir.z);
+
+      const tDeltaX = Math.abs(1 / dir.x);
+      const tDeltaY = Math.abs(1 / dir.y);
+      const tDeltaZ = Math.abs(1 / dir.z);
+
+      let tMaxX = (stepX > 0 ? (x + 1 - origin.x) : (origin.x - x)) * tDeltaX;
+      let tMaxY = (stepY > 0 ? (y + 1 - origin.y) : (origin.y - y)) * tDeltaY;
+      let tMaxZ = (stepZ > 0 ? (z + 1 - origin.z) : (origin.z - z)) * tDeltaZ;
+
+      let norm = new THREE.Vector3();
+
+      for (let i = 0; i < 22; i++) {
+        if (world.getBlock(x, y, z) !== BLOCK.AIR) {
+          return { hit: true, x, y, z, normal: norm };
+        }
+
+        if (tMaxX < tMaxY) {
+          if (tMaxX < tMaxZ) {
+            x += stepX; tMaxX += tDeltaX; norm.set(-stepX, 0, 0);
+          } else {
+            z += stepZ; tMaxZ += tDeltaZ; norm.set(0, 0, -stepZ);
+          }
+        } else {
+          if (tMaxY < tMaxZ) {
+            y += stepY; tMaxY += tDeltaY; norm.set(0, -stepY, 0);
+          } else {
+            z += stepZ; tMaxZ += tDeltaZ; norm.set(0, 0, -stepZ);
+          }
+        }
+      }
+      return { hit: false };
+    }
+
+    document.getElementById('btn-break').addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const target = getTargetBlock();
+      if (target.hit) {
+        world.setBlock(target.x, target.y, target.z, BLOCK.AIR, true);
+      }
+    });
+
+    document.getElementById('btn-place').addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const target = getTargetBlock();
+      if (target.hit) {
+        const px = target.x + target.normal.x;
+        const py = target.y + target.normal.y;
+        const pz = target.z + target.normal.z;
+
+        const pMinX = player.pos.x - player.radius, pMaxX = player.pos.x + player.radius;
+        const pMinY = player.pos.y, pMaxY = player.pos.y + player.height;
+        const pMinZ = player.pos.z - player.radius, pMaxZ = player.pos.z + player.radius;
+
+        if (
+          px + 1 > pMinX && px < pMaxX &&
+          py + 1 > pMinY && py < pMaxY &&
+          pz + 1 > pMinZ && pz < pMaxZ
+        ) {
+          return;
+        }
+
+        world.setBlock(px, py, pz, selectedBlockType, true);
+      }
+    });
+
+    document.getElementById('btn-jump').addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (player.onGround) {
+        player.vel.y = 7.2;
+        player.onGround = false;
+      }
+    });
+
+    // --- 12. 物理演算 ---
+    const GRAVITY = 22.0;
+
+    function checkCollision(pos) {
+      const minX = Math.floor(pos.x - player.radius);
+      const maxX = Math.floor(pos.x + player.radius);
+      const minY = Math.floor(pos.y);
+      const maxY = Math.floor(pos.y + player.height);
+      const minZ = Math.floor(pos.z - player.radius);
+      const maxZ = Math.floor(pos.z + player.radius);
+
+      for (let x = minX; x <= maxX; x++) {
+        for (let y = minY; y <= maxY; y++) {
+          for (let z = minZ; z <= maxZ; z++) {
+            if (world.getBlock(x, y, z) !== BLOCK.AIR) return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function updatePhysics(delta) {
+      const speed = 5.2;
+      const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)).normalize();
+      const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)).normalize();
+
+      const moveVec = new THREE.Vector3()
+        .addScaledVector(forward, -moveInput.y)
+        .addScaledVector(right, moveInput.x);
+
+      if (moveVec.length() > 1) moveVec.normalize();
+
+      player.pos.x += moveVec.x * speed * delta;
+      if (checkCollision(player.pos)) player.pos.x -= moveVec.x * speed * delta;
+
+      player.pos.z += moveVec.z * speed * delta;
+      if (checkCollision(player.pos)) player.pos.z -= moveVec.z * speed * delta;
+
+      player.vel.y -= GRAVITY * delta;
+      player.pos.y += player.vel.y * delta;
+
+      if (checkCollision(player.pos)) {
+        player.pos.y -= player.vel.y * delta;
+        if (player.vel.y < 0) player.onGround = true;
+        player.vel.y = 0;
+      } else {
+        player.onGround = false;
+      }
+
+      if (player.pos.y < -10) {
+        player.pos.set(0, 40, 0);
+        player.vel.set(0, 0, 0);
+      }
+    }
+
+    // --- 13. メインアニメーションループ ---
+    let clock = new THREE.Clock();
+    let lastChunkUpdatePos = new THREE.Vector3();
+    let lastNetworkSync = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const delta = Math.min(clock.getDelta(), 0.1);
+
+      updatePhysics(delta);
+
+      if (lastChunkUpdatePos.distanceToSquared(player.pos) > 16) {
+        world.updateChunks(player.pos.x, player.pos.z);
+        lastChunkUpdatePos.copy(player.pos);
+      }
+
+      camera.position.set(player.pos.x, player.pos.y + 1.4, player.pos.z);
+      
+      const target = new THREE.Vector3(
+        camera.position.x - Math.sin(yaw) * Math.cos(pitch),
+        camera.position.y + Math.sin(pitch),
+        camera.position.z - Math.cos(yaw) * Math.cos(pitch)
+      );
+      camera.lookAt(target);
+
+      // P2P 座標同期 (約20FPS間隔で送信)
+      const now = performance.now();
+      if (now - lastNetworkSync > 50) {
+        broadcastData({
+          type: 'transform',
+          name: localPlayerName,
+          x: player.pos.x,
+          y: player.pos.y,
+          z: player.pos.z,
+          yaw: yaw
+        });
+        lastNetworkSync = now;
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>
